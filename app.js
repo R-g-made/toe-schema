@@ -791,7 +791,9 @@ function closeChain() {
 /* ======================================================================
    Мышь
    ====================================================================== */
-const area = () => ({ x0: leftP.getBoundingClientRect().right, x1: rightP.getBoundingClientRect().left });
+const mobile = matchMedia('(max-width: 760px)');
+const touches = new Map();
+const area = () => mobile.matches ? { x0: 0, x1: innerWidth } : ({ x0: leftP.getBoundingClientRect().right, x1: rightP.getBoundingClientRect().left });
 function toWorld(ev) {
   const r = svg.getBoundingClientRect();
   return { x: (ev.clientX - r.left - V.x) / V.k, y: (ev.clientY - r.top - V.y) / V.k };
@@ -817,8 +819,23 @@ function blurInputs() {
 }
 
 svg.addEventListener('contextmenu', ev => ev.preventDefault());
+function pinchStart() {
+  const [a, b] = [...touches.values()];
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  act = { type: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, k0: V.k, wx: (mx - V.x) / V.k, wy: (my - V.y) / V.k };
+}
 svg.addEventListener('pointerdown', ev => {
+  if (ev.pointerType === 'touch') {
+    touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (touches.size === 2) {                    // два пальца: масштаб и сдвиг
+      if (act) endAct(true);
+      document.body.classList.remove('grabbing');
+      pinchStart();
+      return;
+    }
+  }
   if (act) return;
+  if (mobile.matches) closeDrawers();
   blurInputs();
   closeMenu();
   if (ev.button === 1 || ev.button === 2 || (ev.button === 0 && (spaceDown || tool === 'hand'))) {
@@ -873,6 +890,17 @@ svg.addEventListener('pointerdown', ev => {
 });
 
 window.addEventListener('pointermove', ev => {
+  if (touches.has(ev.pointerId)) touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+  if (act && act.type === 'pinch') {
+    if (touches.size < 2) return;
+    const [a, b] = [...touches.values()];
+    const k = clamp(act.k0 * Math.hypot(a.x - b.x, a.y - b.y) / act.d0, 0.25, 4);
+    V.k = k;
+    V.x = (a.x + b.x) / 2 - act.wx * k;
+    V.y = (a.y + b.y) / 2 - act.wy * k;
+    render();
+    return;
+  }
   if (!act && tool === 'pen' && pen) {
     const c = gridPt(toWorld(ev));
     if (!pen.cur || !samePt(c, pen.cur)) { pen.cur = c; render(); }
@@ -943,6 +971,7 @@ function endAct(cancel) {
       placeEl(a.e, ((A.x0 + A.x1) / 2 - V.x) / V.k, (innerHeight / 2 - V.y) / V.k);
       while (state.els.some(o => o !== a.e && o.x === a.e.x && o.y === a.e.y)) a.e.y += 3 * G;
       hlWire = null;
+      if (mobile.matches) closeDrawers();
     } else if (a.e.hidden) {                // бросили обратно на панель — отмена
       state.els = state.els.filter(x => x !== a.e);
       sel = new Set();
@@ -950,8 +979,13 @@ function endAct(cancel) {
   }
   commit(pre);
 }
-window.addEventListener('pointerup', () => endAct(false));
-window.addEventListener('pointercancel', () => endAct(true));
+function pointerEnd(ev, cancel) {
+  touches.delete(ev.pointerId);
+  if (act && act.type === 'pinch') { if (touches.size < 2) { act = null; render(); } return; }
+  endAct(cancel);
+}
+window.addEventListener('pointerup', ev => pointerEnd(ev, false));
+window.addEventListener('pointercancel', ev => pointerEnd(ev, true));
 window.addEventListener('blur', () => { spaceDown = false; render(); });
 
 /* инструмент «Контур»: клики по точкам, клик в первую точку замыкает */
@@ -985,7 +1019,17 @@ $('#toolbar').addEventListener('click', ev => {
   if (b.dataset.tool) setTool(b.dataset.tool);
   else if (b.id === 'undoBtn') { finishPen(false); undo(); }
   else if (b.id === 'redoBtn') redo();
+  else if (b.id === 'addBtn') toggleDrawer(leftP, rightP);
+  else if (b.id === 'propBtn') toggleDrawer(rightP, leftP);
 });
+function closeDrawers() { leftP.classList.remove('open'); rightP.classList.remove('open'); $('#addBtn').classList.remove('on'); $('#propBtn').classList.remove('on'); }
+function toggleDrawer(p, other) {
+  other.classList.remove('open');
+  const on = p.classList.toggle('open');
+  $('#addBtn').classList.toggle('on', p === leftP && on);
+  $('#propBtn').classList.toggle('on', p === rightP && on);
+}
+$('#penDone').onclick = () => finishPen(false);
 
 /* масштаб */
 function zoomAt(sx, sy, k2) {
