@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Схема ТОЭ — редактор электрических схем по ГОСТ</title>
+<meta name="description" content="Онлайн-редактор схем ТОЭ: условные обозначения по ГОСТ ЕСКД, экспорт в PNG, Word и SVG.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d99ff'/%3E%3Cpath d='M3 16h6M23 16h6' stroke='%23fff' stroke-width='2.5'/%3E%3Crect x='9' y='12' width='14' height='8' fill='none' stroke='%23fff' stroke-width='2.5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-tool="select">
+
+<div id="stage">
+  <svg id="canvas" xmlns="http://www.w3.org/2000/svg">
+    <g id="view"><g id="scene" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"></g></g>
+    <g id="measure" visibility="hidden" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"></g>
+  </svg>
+</div>
+<div id="badge" hidden></div>
+
+<!-- слева: файл и элементы -->
+<aside id="left" class="panel">
+  <div class="phead">
+    <button id="menuBtn" class="brand" aria-haspopup="menu" aria-expanded="false">
+      <span class="bname">Схема ТОЭ</span>
+    </button>
+    <div id="menu" class="menu" role="menu" hidden>
+      <button data-m="new" role="menuitem">Новая схема</button>
+      <button data-m="open" role="menuitem">Открыть файл…<kbd>.json</kbd></button>
+      <button data-m="save" role="menuitem">Сохранить в файл</button>
+    </div>
+  </div>
+  <div class="search">
+    <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+    <input id="search" placeholder="Найти элемент" spellcheck="false" autocomplete="off">
+  </div>
+  <div id="palette" class="pscroll"></div>
+</aside>
+
+<!-- справа: свойства и экспорт -->
+<aside id="right" class="panel">
+  <div class="phead">
+    <span class="ptitle">Настройка</span>
+    <div class="zoomctl">
+      <button id="zOut" title="Отдалить (−)"><svg viewBox="0 0 16 16"><path d="M4 8h8"/></svg></button>
+      <button id="zFit" class="zval" title="Вписать схему (0)"><span id="zVal">100%</span></button>
+      <button id="zIn" title="Приблизить (+)"><svg viewBox="0 0 16 16"><path d="M4 8h8M8 4v8"/></svg></button>
+    </div>
+  </div>
+  <div id="props" class="pscroll"></div>
+  <section class="export">
+    <div class="st">Экспорт</div>
+    <div id="exFmt" class="seg" role="group" aria-label="Формат">
+      <button data-f="png" class="on">PNG</button>
+      <button data-f="docx">Word</button>
+      <button data-f="svg">SVG</button>
+    </div>
+    <label id="capWrap" class="fld" hidden><span>Подпись под рисунком</span>
+      <input id="caption" class="inp" placeholder="Рисунок 1 – Схема цепи" spellcheck="false"></label>
+    <button id="exGo" class="primary">Скачать PNG</button>
+    <button id="exCopy" class="plain">Копировать картинку</button>
+  </section>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+</aside>
+
+<!-- инструменты -->
+<div id="toolhint" hidden>Кликайте по узлам сетки. Клик в первую точку замыкает контур, <kbd>Enter</kbd> заканчивает линию.</div>
+<div id="toolbar" role="toolbar">
+  <button data-tool="select" class="on" title="Выбор (V)"><svg viewBox="0 0 24 24"><path d="M6.5 4.5v13.2l3.6-3.4 2.4 5.2 2.2-1-2.4-5.1h5z"/></svg></button>
+  <button data-tool="pen" title="Контур (P)"><svg viewBox="0 0 24 24"><path d="M5 18V6h14v12H9"/><rect x="3.5" y="16.5" width="3" height="3" rx=".5"/><rect x="3.5" y="4.5" width="3" height="3" rx=".5"/><rect x="17.5" y="4.5" width="3" height="3" rx=".5"/></svg></button>
+  <button data-tool="text" title="Текст (T)"><svg viewBox="0 0 24 24"><path d="M6 7V5.5h12V7M12 5.5v13M9.5 18.5h5"/></svg></button>
+  <button data-tool="hand" title="Рука (H или пробел)"><svg viewBox="0 0 24 24"><path d="M8 12.5V6.8a1.3 1.3 0 0 1 2.6 0V11m0-5.5V5a1.3 1.3 0 0 1 2.6 0v6m0-4.7a1.3 1.3 0 0 1 2.6 0V11m0-2.7a1.3 1.3 0 0 1 2.6 0v5.2c0 3.6-2.4 6-5.6 6h-.8c-2 0-3.3-.8-4.5-2.4L5 14.6a1.4 1.4 0 0 1 2-1.8l1 1.2"/></svg></button>
+  <span class="sep"></span>
+  <button id="undoBtn" title="Отменить (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 7.5 5 11.5l4 4M5.5 11.5H15a4 4 0 0 1 0 8h-2"/></svg></button>
+  <button id="redoBtn" title="Повторить (Ctrl+Y)"><svg viewBox="0 0 24 24"><path d="m15 7.5 4 4-4 4M18.5 11.5H9a4 4 0 0 0 0 8h2"/></svg></button>
+</div>
+
+<div id="toast" role="status"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
